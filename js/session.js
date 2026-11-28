@@ -191,6 +191,7 @@ export function runSession(root, session, onDone) {
       <div class="s-top">
         <button class="icon-btn s-close" aria-label="${esc(t("close"))}">✕</button>
         <div class="bar"><div class="bar-fill"></div></div>
+        <button class="icon-btn s-voice" title="${esc(t("autoplay"))}" aria-label="${esc(t("autoplay"))}" aria-pressed="false"><span class="v-on">🔊</span><span class="v-off">🔇</span></button>
         <div class="combo" aria-live="polite"></div>
       </div>
       <div class="s-body"></div>
@@ -210,6 +211,25 @@ export function runSession(root, session, onDone) {
   const barFill = root.querySelector(".bar-fill");
 
   root.querySelector(".s-close").onclick = () => { if (confirm(t("quitQ"))) cleanup(), onDone(null); };
+
+  // ---------- автоозвучка: кнопка 🔊/🔇 вверху занятия (то же, что настройка в профиле) ----------
+  const voiceBtn = root.querySelector(".s-voice");
+  const autoOn = () => !!store.settings.autoVoice;
+  const paintVoice = () => { voiceBtn.classList.toggle("on", autoOn()); voiceBtn.setAttribute("aria-pressed", autoOn()); };
+  if (!hasVoice()) voiceBtn.remove();
+  else {
+    paintVoice();
+    voiceBtn.onclick = () => {
+      store.setSetting("autoVoice", !autoOn());
+      paintVoice();
+      if (autoOn() && current?.__say) speak(current.__say); // включил — сразу озвучиваем текущее
+    };
+  }
+  // произнести, если включена автоозвучка. Только то, что не выдаёт ответ.
+  function say(text) {
+    current.__say = text;
+    if (autoOn()) setTimeout(() => { if (current?.__say === text) speak(text); }, 250);
+  }
   mainBtn.onclick = () => (state === "answer" ? doCheck() : next());
   skipBtn.onclick = () => { if (state === "answer" && answerFn) doCheck(true); };
 
@@ -253,7 +273,12 @@ export function runSession(root, session, onDone) {
       if (!current.__retry) { total++; if (ok) correct++; else mistakes++; }
       // оценка слова для интервального повторения (один раз за занятие)
       const w = current.word;
-      if (w && !graded.has(w.id) && !current.__retry) { graded.add(w.id); store.grade(w.id, ok); }
+      if (w && !graded.has(w.id) && !current.__retry) {
+        graded.add(w.id); store.grade(w.id, ok);
+        // в занятии «Мои ошибки» одного правильного ответа достаточно — иначе приходилось
+        // проходить те же слова второй раз
+        if (ok && session.clearMist) store.clearMistake(w.id);
+      }
       if (!ok && !isRetry && !current.__retry && !session.noRetry) { const copy = { ...current, __retry: true }; retried.add(copy); queue.push(copy); }
     }
     if (!current.__retry) {
@@ -274,6 +299,7 @@ export function runSession(root, session, onDone) {
       (res.verdict === "ok" && current.sent ? `<div class="fb-ans fb-tr"><b>${esc(current.sent.sk)}</b> — ${esc(getLang() === "en" ? current.sent.en : current.sent.ru)}</div>` : "") +
       (res.explain && res.verdict !== "ok" ? `<div class="fb-exp">${esc(res.explain)}</div>` : "") +
       (res.verdict !== "ok" ? `<a class="fb-report" target="_blank" rel="noopener" href="${reportUrl(reportContext())}">${esc(t("reportHere"))}</a>` : "");
+    if (res.speak && autoOn() && !current.__say) speak(res.speak);
     if (res.speak) {
       const again = document.createElement("button");
       again.className = "speak sm fb-say";
@@ -319,6 +345,7 @@ export function runSession(root, session, onDone) {
           ${w.g ? `<div class="intro-g">${genderLabel(w.g)}</div>` : ""}
         </div>`;
       body.querySelector(".speak").onclick = () => speak(w.sk);
+      say(w.sk);
       mainBtn.textContent = t("gotIt");
       skipBtn.style.visibility = "hidden";
       setReady(true);
@@ -332,7 +359,7 @@ export function runSession(root, session, onDone) {
         <div class="ex-label">${esc(toSk ? t("chooseSlovak") : t("chooseTranslation"))}</div>
         <div class="prompt">${!toSk ? `<button class="speak">🔊</button>` : ""}<span>${esc(prompt)}</span></div>
         <div class="opts">${it.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${i + 1}</span>${esc(toSk ? o.sk : trW(o))}</button>`).join("")}</div>`;
-      if (!toSk) body.querySelector(".speak").onclick = () => speak(w.sk);
+      if (!toSk) { body.querySelector(".speak").onclick = () => speak(w.sk); say(w.sk); }
       return choice(it.options, (o) => o === w, w.sk + (toSk ? "" : " — " + trW(w)), w.sk, toSk ? (o) => o.sk : null);
     },
 
@@ -344,7 +371,8 @@ export function runSession(root, session, onDone) {
         <div class="opts">${it.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="k">${i + 1}</span>${esc(it.dir === "tr" ? trW(o) : o.sk)}</button>`).join("")}</div>`;
       body.querySelector(".huge").onclick = () => speak(w.sk);
       body.querySelector(".slow").onclick = () => speak(w.sk, { slow: true });
-            return choice(it.options, (o) => o === w, `${w.sk} — ${trW(w)}`, w.sk, (o) => o.sk);
+      say(w.sk);
+      return choice(it.options, (o) => o === w, `${w.sk} — ${trW(w)}`, w.sk, (o) => o.sk);
     },
 
     type(it) {
@@ -358,7 +386,8 @@ export function runSession(root, session, onDone) {
       if (it.listen) {
         body.querySelector(".huge").onclick = () => speak(w.sk);
         body.querySelector(".slow").onclick = () => speak(w.sk, { slow: true });
-              }
+        say(w.sk);
+      }
       const input = wireTypeBox();
       return {
         check() {

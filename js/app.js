@@ -544,6 +544,7 @@ function screenProfile() {
         <select class="set-goal">${GOALS.map((g, i) => `<option value="${g}" ${s.goal === g ? "selected" : ""}>${g} XP — ${esc(t(["goalEasy", "goalNormal", "goalHard"][i]))}</option>`).join("")}</select>
       </label>
       <label class="check"><input type="checkbox" class="set-sound" ${s.sound ? "checked" : ""}> ${esc(t("sound"))}</label>
+      ${hasVoice() ? `<label class="check"><input type="checkbox" class="set-voice" ${s.autoVoice ? "checked" : ""}> ${esc(t("autoplay"))}</label>` : ""}
       <label>${esc(t("theme"))}
         <select class="set-theme">${["auto", "light", "dark"].map((v) => `<option value="${v}" ${s.theme === v ? "selected" : ""}>${esc(t("theme_" + v))}</option>`).join("")}</select>
       </label>
@@ -572,6 +573,7 @@ function screenProfile() {
   app.querySelector(".set-lang").onchange = (e) => { store.setSetting("lang", e.target.value); setLang(e.target.value); render(); };
   app.querySelector(".set-goal").onchange = (e) => { store.setSetting("goal", +e.target.value); render(); };
   app.querySelector(".set-sound").onchange = (e) => store.setSetting("sound", e.target.checked);
+  app.querySelector(".set-voice")?.addEventListener("change", (e) => store.setSetting("autoVoice", e.target.checked));
   app.querySelector(".set-theme").onchange = (e) => { store.setSetting("theme", e.target.value); applyTheme(); };
   app.querySelector(".set-remind").onchange = (e) => store.setSetting("remind", e.target.checked);
   app.querySelector(".set-notify").onchange = (e) => enableNotifications(e.target.checked);
@@ -835,6 +837,7 @@ function runCards(deck, { id, title, back, quiz = false }) {
       </div>`;
     app.querySelector(".flash").onclick = () => { flipped = !flipped; if (store.settings.sound) sfx("tap"); draw(); };
     app.querySelector(".c-say").onclick = () => speak(w.sk);
+    if (store.settings.autoVoice && !flipped) setTimeout(() => { if (app.contains(app.querySelector(".c-say"))) speak(w.sk); }, 250);
     const answer = (good) => {
       if (!store.word(w.id)) store.introduce(w.id);
       store.grade(w.id, good);
@@ -865,6 +868,7 @@ function startSession(kind, id) {
       : store.dueWords();
     if (!words.length) return go("#/review");
     s = buildReviewSession(words);
+    if (id === "mist") s.clearMist = true; // исправленные слова уходят из «Моих ошибок» сразу
   }
   if (kind === "test") { const l = LESSONS.find((x) => x.id === +id); if (l) s = buildTestSession(l); }
   if (kind === "quiz") {

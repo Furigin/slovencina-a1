@@ -37,7 +37,8 @@ export function emptyProgress() {
     sents: {},   // номер урока → { best, plays, t }
     days: {},    // "2026-10-27" → опыт за день
     ach: {},     // достижение → когда получено
-    settings: { lang: "ru", goal: 50, sound: true, autoplay: true, welcomed: false, theme: "auto", remind: true, notify: false },
+    // autoVoice — сам произносить словацкое слово (по умолчанию выключено: звук по нажатию 🔊)
+    settings: { lang: "ru", goal: 50, sound: true, autoVoice: false, welcomed: false, theme: "auto", remind: true, notify: false },
     lastCheck: 0, // когда последний раз проверял «давно не виденные» слова (для напоминания)
     daily: null,  // счётчики за сегодня для заданий дня: { date, sessions, perfect, blitz, review, cards, listen, newWords, claimed: [] }
     freezes: 0,   // заморозки серии (максимум 2)
@@ -169,6 +170,8 @@ export const store = {
     this.p.words[id] = w;
     return w.b;
   },
+  // слово исправлено в занятии «Мои ошибки» — убираем из списка сразу
+  clearMistake(id) { delete this.p.mist[id]; },
   // слово показано впервые (карточка «новое слово»)
   introduce(id) {
     if (!this.p.words[id]) { this.p.words[id] = { b: 0, due: dayNum(), n: 0, ok: 0, bad: 0, t: Date.now() }; this.bumpDaily("newWords"); }

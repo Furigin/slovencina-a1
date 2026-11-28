@@ -362,3 +362,9 @@ table.flipped th { width: 34%; }
 .res-box { display: flex; flex-direction: column; }
 .res-box small { min-height: 2.9em; display: flex; align-items: center; justify-content: center; line-height: 1.15; }
 .res-box b { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; }
+
+/* кнопка автоозвучки в занятии: видна одна из двух иконок */
+.s-voice .v-on { display: none; }
+.s-voice.on .v-on { display: inline-flex; }
+.s-voice.on .v-off { display: none; }
+.s-voice.on { color: var(--primary); }
