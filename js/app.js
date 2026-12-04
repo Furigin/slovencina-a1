@@ -5,6 +5,8 @@ import { LESSONS, LEVELS, lessonLabel, WORDS, UNIT_BY_ID, WORD_BY_ID, EXTRA_UNIT
 import { DRILLS, CHEATSHEETS, PRESENT, commonPrefix, shuffle, numToSk, randomTime, clockOptions } from "./grammar.js";
 import { CASE_GENS } from "./grammar-a2.js";
 import { initIcons } from "./icons.js";
+import { EXAMS } from "./exams.js";
+import { screenExam } from "./exam.js";
 
 // цвет плашек тем: у каждого урока свой оттенок
 const LESSON_HUE = { 1: 228, 2: 262, 3: 198, 4: 322, 5: 160, 6: 24, 7: 190, 8: 350, 9: 212, 10: 36, 11: 280, 12: 140 };
@@ -136,6 +138,7 @@ function screenLearn() {
     ${due ? `<a class="banner" href="#/review">🔁 ${esc(t("reviewDue"))}: <b>${due}</b> → </a>` : ""}
     ${!hasVoice() && !localGet("voiceNoteHidden") ? `<div class="note small">🔇 ${esc(t("noVoice"))} <button class="link hide-voice">✕</button></div>` : ""}
     ${html}
+    ${EXAMS.filter((e) => e.level === curLevel()).map(examCard).join("")}
     ${curLevel() === "A1" ? `
       <div class="card next-level">
         <div class="nl-badge">A2</div>
@@ -164,6 +167,18 @@ function screenLearn() {
     const el = app.querySelector(".unit.rec");
     if (el && el.getBoundingClientRect().top > innerHeight * 0.7) el.scrollIntoView({ block: "center" });
   }
+}
+
+// карточка «Тест с курса» (на главной и в грамматике)
+function examCard(e) {
+  const best = store.p.drills["exam-" + e.id]?.best;
+  const n = e.sections.length;
+  return `<a class="card exam-card" href="#/exam/${e.id}">
+    <span class="exam-ic">📝</span>
+    <span class="exam-txt"><b>${esc(tr(e.title))}</b>
+      <small>${esc(getLang() === "en" ? `${n} tasks like the real test on the course` : `${n} заданий — как настоящая контрольная на курсе`)}</small></span>
+    <span class="exam-best ${best >= e.pass * 100 ? "pass" : ""}">${best !== undefined ? best + " %" : "→"}</span>
+  </a>`;
 }
 
 // =====================================================================
@@ -471,6 +486,7 @@ function screenGrammar(openLesson) {
   const open = +openLesson || 0;
   app.innerHTML = frame("grammar", `
     <h1>🧩 ${esc(t("navGrammar"))}</h1>
+    ${EXAMS.map(examCard).join("")}
     ${LESSONS.map((l) => `
       <details class="gram" id="g-${l.id}" ${open === l.id || GRAM_OPEN.has(l.id) ? "open" : ""}>
         <summary><span class="lesson-num sm">${l.n}</span> <small class="lvl-tag">${l.level}</small> ${esc(l.sk)}</summary>
@@ -617,6 +633,7 @@ const HELP = {
     ["🎯", "Задания дня и заморозки", "Каждый день — 3 задания, за каждое +10 XP. Выполнил все три — получаешь 🧊 заморозку: если пропустишь день, серия 🔥 не сгорит (можно накопить 2)."],
     ["🎧", "Аудирование и контрольная", "Под каждым уроком: 🎧 диалоги двумя голосами с вопросами (текст можно скрыть) и 📝 контрольная — 20 вопросов с оценкой от 1 до 5, как в словацкой школе."],
     ["★", "Кольцо и уровень темы", "Кольцо заполняется, когда ты встретил все слова темы. ★1–★5 — насколько прочно ты их помнишь: уровень растёт, когда ты правильно вспоминаешь слова через 1, 2, 4, 7… дней. 👑 — тема закреплена."],
+    ["📝", "Тест с курса", "В конце уроков A1 (и во вкладке «Грамматика») — настоящий тест с курса: чтение, грамматика, ответы полным предложением. Ответы сохраняются, пока не нажмёшь «Проверить». Зачёт — от 95 %, за мелкую ошибку −0,5 балла."],
     ["🧠", "Напоминание", "Раз в 2 дня сайт предложит проверить слова, которые ты давно не видел. Выключается в профиле."],
     ["⌨️", "Ввод", "Под полем есть кнопки á ä č ď ľ ô š ť ž… Если забыл диакритику, ответ засчитается, но ты увидишь правильное написание. На ПК: Enter — проверить, цифры 1–4 — выбрать вариант."],
     ["🔊", "Озвучка", "Работает, если в устройстве есть словацкий голос: обычно в Chrome на Android и в Edge на ПК. Если голоса нет — задания на слух просто пропускаются."],
@@ -635,6 +652,7 @@ const HELP = {
     ["🎯", "Daily quests & freezes", "3 quests a day, +10 XP each. Finish all three to get a 🧊 freeze that saves your 🔥 streak if you skip a day (max 2)."],
     ["🎧", "Listening & tests", "Each lesson has 🎧 two-voice dialogues with questions and a 📝 test of 20 questions graded 1–5 like in Slovak schools."],
     ["★", "Ring & topic level", "The ring fills when you've met every word. ★1–★5 shows how well you remember them; it grows as you recall words after 1, 2, 4, 7… days. 👑 = mastered."],
+    ["📝", "Course test", "At the end of the A1 lessons (and in the Grammar tab): the real test from the course — reading, grammar, full-sentence answers. Answers are kept until you press Check. Pass mark 95 %, a small slip costs 0.5 pt."],
     ["🧠", "Reminder", "Every 2 days you'll be offered a check of words you haven't seen for a while. Can be turned off in Profile."],
     ["⌨️", "Typing", "Use the á ä č ď ľ ô š ť ž buttons. Missing accents still count, but you'll see the correct spelling. On PC: Enter checks, keys 1–4 pick an option."],
     ["🔊", "Voice", "Works if your device has a Slovak voice (usually Chrome on Android, Edge on PC). Without it, listening tasks are skipped."],
@@ -1260,7 +1278,7 @@ const scrollPos = {};
 let curRoute = null;
 let lastList = null;   // последняя «обычная» страница (не занятие): туда возвращаемся после занятия
 let restoring = false; // сейчас возвращаемся из занятия — экран не должен сам прокручиваться
-const ACTIVITY = new Set(["s", "cards", "rand", "blitz", "verbs", "listen", "login"]);
+const ACTIVITY = new Set(["s", "cards", "rand", "blitz", "verbs", "listen", "login", "exam"]);
 function restoreScroll(route) {
   const y = scrollPos[route] || 0;
   window.scrollTo(0, y);
@@ -1281,7 +1299,7 @@ function render() {
   // экраны-занятия и обычные переходы — сверху; возврат из занятия — на прежнее место
   if (ACTIVITY.has(a) || !fromActivity) window.scrollTo(0, 0);
   else queueMicrotask(() => restoreScroll(route));
-  app.onclick = null; // обработчики экранов не должны переживать смену экрана
+  app.onclick = null; app.oninput = null; // обработчики экранов не должны переживать смену экрана
   stopSpeaking();
   if (!store.settings.welcomed && !localGet("welcomed") && a !== "login") return screenWelcome();
   if (a === "s") return startSession(b, c);
@@ -1290,6 +1308,7 @@ function render() {
   if (a === "verbs") return screenVerbs();
   if (a === "blitz") return screenBlitz(b);
   if (a === "listen") return screenListen(b);
+  if (a === "exam") return screenExam(app, b, { frame, back: lastList ?? "#/", celebrate, checkQuests });
   if (a === "review") return screenReview();
   if (a === "dict") return screenDict();
   if (a === "grammar") return screenGrammar(b);
